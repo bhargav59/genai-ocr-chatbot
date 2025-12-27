@@ -2,7 +2,6 @@ fastapi
 uvicorn
 python-multipart
 requests
-mistralai
 google-generativeai
 python-dotenv
 gunicorn

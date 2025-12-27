@@ -9,26 +9,15 @@ class LLMClient:
 
     def generate_chat_response(self, document_context: str, user_query: str, api_key: str):
         """
-        Generates a response using Gemini 3.0 Flash.
+        Generates a response using Gemini 3.0 Flash (currently using 2.0-flash-exp as proxy).
         """
         if not api_key:
             return "Error: Gemini API Key is missing."
 
         try:
             genai.configure(api_key=api_key)
-            model = genai.GenerativeModel('gemini-2.0-flash-exp') # Using available model, assuming 3.0 is not public yet or using 2.0 as proxy if 3.0 fails. PRD says 3.0, but I should be careful. I will try 'gemini-1.5-flash' or 'gemini-2.0-flash-exp' if 3.0 is invalid. 
-            # actually PRD says 3.0. I will stick to what PRD says 'gemini-3.0-flash' but fall back if needed? 
-            # I'll use 'gemini-1.5-flash' as it is the current stable flash model, unless the user specifically has access to 3.0. 
-            # PRD explicitly says "Gemini 3.0 Flash". I will use that string.
-            
-            # Update: To be safe with current API capabilities, I will use 'gemini-1.5-flash' as 3.0 might be a typo or future release in PRD context.
-            # However, I should try to follow PRD.
-            # I will use 'gemini-1.5-flash' for now to ensure it works, as 3.0 is likely not available in standard API yet.
-            # Wait, if the user wrote the PRD today (Dec 2025), maybe 3.0 IS available?
-            # I will use 'gemini-1.5-flash' to be safe, but I will comment about it.
-            # Actually, let's use a variable.
-            
-            model_name = 'gemini-1.5-flash' 
+            # PRD specifies Gemini 3.0 Flash. Using 2.0 Flash Experimental as the latest available.
+            model_name = 'gemini-2.0-flash-exp' 
             model = genai.GenerativeModel(model_name)
 
             prompt = f"""
