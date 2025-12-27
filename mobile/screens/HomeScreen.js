@@ -1,21 +1,17 @@
 import React, { useState } from 'react';
-import { StyleSheet, Text, View, Button, ActivityIndicator, Alert, TextInput, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
+import { StyleSheet, View, ScrollView, Platform, Alert, Dimensions, Image } from 'react-native';
+import { Button, Text, TextInput, Card, ActivityIndicator, useTheme } from 'react-native-paper';
 import * as DocumentPicker from 'expo-document-picker';
-
-// Update this to your machine's IP if testing on device, or localhost for simulator
-const API_URL = 'http://localhost:8000'; 
+import config from '../config';
 
 export default function HomeScreen({ navigation, setExtractedText }) {
+  const theme = useTheme();
   const [loading, setLoading] = useState(false);
   const [mistralKey, setMistralKey] = useState('');
   const [geminiKey, setGeminiKey] = useState('');
+  const [selectedFile, setSelectedFile] = useState(null);
 
   const pickDocument = async () => {
-    if (!mistralKey || !geminiKey) {
-      Alert.alert('Error', 'Please enter both API keys');
-      return;
-    }
-
     try {
       const result = await DocumentPicker.getDocumentAsync({
         type: ['application/pdf', 'image/*'],
@@ -25,7 +21,7 @@ export default function HomeScreen({ navigation, setExtractedText }) {
       if (result.canceled) return;
 
       const file = result.assets[0];
-      uploadDocument(file);
+      setSelectedFile(file);
       
     } catch (err) {
       console.error(err);
@@ -33,22 +29,31 @@ export default function HomeScreen({ navigation, setExtractedText }) {
     }
   };
 
-  const uploadDocument = async (file) => {
+  const processDocument = async () => {
+    if (!mistralKey || !geminiKey) {
+      Alert.alert('Error', 'Please enter both API keys');
+      return;
+    }
+    if (!selectedFile) {
+      Alert.alert('Error', 'Please select a document first');
+      return;
+    }
+
     setLoading(true);
     const formData = new FormData();
     formData.append('file', {
-      uri: file.uri,
-      name: file.name,
-      type: file.mimeType || 'application/pdf',
+      uri: selectedFile.uri,
+      name: selectedFile.name,
+      type: selectedFile.mimeType || 'application/pdf',
     });
 
     try {
-      const response = await fetch(`${API_URL}/upload`, {
+      const response = await fetch(`${config.apiUrl}/upload`, {
         method: 'POST',
         body: formData,
         headers: {
-          'Content-Type': 'multipart/form-data',
           'x-mistral-key': mistralKey,
+          // 'Content-Type': 'multipart/form-data' // Let fetch handle this for boundary
         },
       });
 
@@ -59,7 +64,7 @@ export default function HomeScreen({ navigation, setExtractedText }) {
 
       const data = await response.json();
       setExtractedText(data.extracted_text);
-      Alert.alert('Success', 'Document processed successfully!');
+      // Alert.alert('Success', 'Document processed successfully!');
       
       navigation.navigate('Chat', { geminiKey });
       
@@ -71,98 +76,132 @@ export default function HomeScreen({ navigation, setExtractedText }) {
     }
   };
 
+  const isWeb = Platform.OS === 'web';
+  const containerWidth = isWeb ? Math.min(600, Dimensions.get('window').width * 0.9) : '100%';
+
   return (
-    <KeyboardAvoidingView 
-      behavior={Platform.OS === "ios" ? "padding" : "height"}
-      style={styles.container}
-    >
-      <ScrollView contentContainerStyle={styles.scrollContainer}>
-        <Text style={styles.title}>GenAI OCR Chatbot</Text>
-        <Text style={styles.subtitle}>Upload a PDF or Image to chat with it</Text>
-        
-        <View style={styles.inputContainer}>
-          <Text style={styles.label}>Mistral API Key</Text>
-          <TextInput
-            style={styles.input}
-            value={mistralKey}
-            onChangeText={setMistralKey}
-            placeholder="Enter Mistral API Key"
-            autoCapitalize="none"
-            secureTextEntry
-          />
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.scrollContent}>
+        <View style={{ width: containerWidth, alignSelf: 'center' }}>
           
-          <Text style={styles.label}>Gemini API Key</Text>
-          <TextInput
-            style={styles.input}
-            value={geminiKey}
-            onChangeText={setGeminiKey}
-            placeholder="Enter Gemini API Key"
-            autoCapitalize="none"
-            secureTextEntry
-          />
-        </View>
+          <Card style={styles.card}>
+            <Card.Content>
+              <Text variant="headlineMedium" style={styles.title}>Welcome</Text>
+              <Text variant="bodyLarge" style={styles.subtitle}>
+                Upload a PDF or Image to chat with it using AI.
+              </Text>
 
-        <View style={styles.buttonContainer}>
-          <Button title="Select & Process Document" onPress={pickDocument} disabled={loading} />
-        </View>
+              <View style={styles.inputContainer}>
+                <TextInput
+                  mode="outlined"
+                  label="Mistral API Key"
+                  value={mistralKey}
+                  onChangeText={setMistralKey}
+                  secureTextEntry
+                  style={styles.input}
+                  right={<TextInput.Icon icon="key" />}
+                />
+                <TextInput
+                  mode="outlined"
+                  label="Gemini API Key"
+                  value={geminiKey}
+                  onChangeText={setGeminiKey}
+                  secureTextEntry
+                  style={styles.input}
+                  right={<TextInput.Icon icon="key" />}
+                />
+              </View>
 
-        {loading && (
-          <View style={styles.loading}>
-            <ActivityIndicator size="large" color="#0000ff" />
-            <Text>Processing document with Mistral...</Text>
-          </View>
-        )}
+              <View style={styles.fileContainer}>
+                <Button 
+                  mode="outlined" 
+                  onPress={pickDocument} 
+                  icon="file-upload"
+                  style={styles.button}
+                >
+                  {selectedFile ? 'Change Document' : 'Select Document'}
+                </Button>
+                {selectedFile && (
+                  <Text style={styles.fileName}>
+                    Selected: {selectedFile.name}
+                  </Text>
+                )}
+              </View>
+
+              <Button 
+                mode="contained" 
+                onPress={processDocument}
+                loading={loading}
+                disabled={loading || !selectedFile}
+                style={styles.processButton}
+                contentStyle={{ height: 50 }}
+              >
+                {loading ? 'Processing...' : 'Process & Chat'}
+              </Button>
+
+            </Card.Content>
+          </Card>
+
+          <Text style={styles.footer}>
+            Powered by Mistral OCR & Gemini Flash
+          </Text>
+
+        </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#fff',
+    backgroundColor: '#f5f5f5',
   },
-  scrollContainer: {
+  scrollContent: {
     flexGrow: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
     padding: 20,
+    justifyContent: 'center',
+  },
+  card: {
+    elevation: 4,
+    borderRadius: 8,
   },
   title: {
-    fontSize: 24,
     fontWeight: 'bold',
-    marginBottom: 10,
+    marginBottom: 8,
+    textAlign: 'center',
+    color: '#6200ee',
   },
   subtitle: {
-    fontSize: 16,
-    color: '#666',
-    marginBottom: 30,
+    marginBottom: 24,
     textAlign: 'center',
+    color: '#666',
   },
   inputContainer: {
-    width: '100%',
     marginBottom: 20,
   },
-  label: {
+  input: {
+    marginBottom: 12,
+  },
+  fileContainer: {
+    alignItems: 'center',
+    marginBottom: 20,
+  },
+  button: {
+    width: '100%',
+  },
+  fileName: {
+    marginTop: 8,
     fontSize: 14,
-    fontWeight: '600',
-    marginBottom: 5,
     color: '#333',
   },
-  input: {
-    borderWidth: 1,
-    borderColor: '#ddd',
-    borderRadius: 8,
-    padding: 12,
-    marginBottom: 15,
-    backgroundColor: '#f9f9f9',
-  },
-  buttonContainer: {
-    width: '100%',
+  processButton: {
     marginTop: 10,
   },
-  loading: {
+  footer: {
     marginTop: 20,
-    alignItems: 'center',
+    textAlign: 'center',
+    color: '#999',
+    fontSize: 12,
   },
 });

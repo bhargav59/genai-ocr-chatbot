@@ -1,16 +1,19 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text, View, TextInput, TouchableOpacity, FlatList, KeyboardAvoidingView, Platform, ActivityIndicator, SafeAreaView, Keyboard } from 'react-native';
-
-const API_URL = 'http://localhost:8000';
+import React, { useState, useRef, useEffect } from 'react';
+import { StyleSheet, View, FlatList, KeyboardAvoidingView, Platform, Dimensions } from 'react-native';
+import { TextInput, IconButton, Surface, Text, ActivityIndicator, useTheme } from 'react-native-paper';
+import config from '../config';
 
 export default function ChatScreen({ route, extractedText }) {
   const { geminiKey } = route.params;
+  const theme = useTheme();
   const [query, setQuery] = useState('');
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
+  const flatListRef = useRef(null);
 
-  // Dismiss keyboard when tapping outside
-  const dismissKeyboard = () => Keyboard.dismiss();
+  useEffect(() => {
+    // Initial greeting or summary could go here
+  }, []);
 
   const sendMessage = async () => {
     if (!query.trim()) return;
@@ -21,7 +24,7 @@ export default function ChatScreen({ route, extractedText }) {
     setLoading(true);
 
     try {
-      const response = await fetch(`${API_URL}/chat`, {
+      const response = await fetch(`${config.apiUrl}/chat`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -34,8 +37,7 @@ export default function ChatScreen({ route, extractedText }) {
       });
 
       if (!response.ok) {
-        const errorText = await response.text();
-        throw new Error(`Server returned ${response.status}: ${errorText}`);
+        throw new Error(`Server error: ${response.status}`);
       }
 
       const data = await response.json();
@@ -44,128 +46,142 @@ export default function ChatScreen({ route, extractedText }) {
       
     } catch (error) {
       console.error(error);
-      const errorMessage = { id: (Date.now() + 1).toString(), text: `Error: ${error.message}`, sender: 'ai' };
+      const errorMessage = { id: (Date.now() + 1).toString(), text: "Error connecting to AI. Please try again.", sender: 'ai', isError: true };
       setMessages(prev => [...prev, errorMessage]);
     } finally {
       setLoading(false);
     }
   };
 
-  const renderItem = ({ item }) => (
-    <View style={[
-      styles.messageBubble,
-      item.sender === 'user' ? styles.userBubble : styles.aiBubble
-    ]}>
-      <Text style={styles.messageText}>{item.text}</Text>
-    </View>
-  );
+  const renderItem = ({ item }) => {
+    const isUser = item.sender === 'user';
+    return (
+      <View style={[
+        styles.messageContainer,
+        isUser ? styles.userMessageContainer : styles.aiMessageContainer
+      ]}>
+        <Surface style={[
+          styles.bubble, 
+          isUser ? { backgroundColor: theme.colors.primary } : { backgroundColor: theme.colors.surfaceVariant },
+          item.isError && { backgroundColor: theme.colors.errorContainer }
+        ]} elevation={1}>
+          <Text style={[
+            styles.messageText,
+            isUser ? { color: '#fff' } : { color: theme.colors.onSurfaceVariant },
+            item.isError && { color: theme.colors.onErrorContainer }
+          ]}>
+            {item.text}
+          </Text>
+        </Surface>
+      </View>
+    );
+  };
+
+  const isWeb = Platform.OS === 'web';
+  const containerWidth = isWeb ? Math.min(800, Dimensions.get('window').width * 0.9) : '100%';
 
   return (
-    <SafeAreaView style={styles.container}>
-      <View style={styles.contentContainer}>
+    <View style={styles.container}>
+      <View style={[styles.innerContainer, { width: containerWidth }]}>
         <FlatList
+          ref={flatListRef}
           data={messages}
           renderItem={renderItem}
           keyExtractor={item => item.id}
           contentContainerStyle={styles.listContent}
-          onTouchStart={dismissKeyboard} // Tapping list closes keyboard
+          onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
         />
         
-        {loading && <ActivityIndicator size="small" color="#007AFF" style={{margin: 10}} />}
+        {loading && (
+          <View style={styles.loadingContainer}>
+            <ActivityIndicator animating={true} color={theme.colors.primary} />
+            <Text style={{ marginLeft: 10, color: theme.colors.secondary }}>Thinking...</Text>
+          </View>
+        )}
 
         <KeyboardAvoidingView
           behavior={Platform.OS === "ios" ? "padding" : undefined}
           keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
         >
-          <View style={styles.inputContainer}>
+          <Surface style={styles.inputContainer} elevation={4}>
             <TextInput
-              style={styles.input}
+              mode="flat"
+              placeholder="Ask a question..."
               value={query}
               onChangeText={setQuery}
-              placeholder="Type your question..."
-              placeholderTextColor="#999"
-              returnKeyType="send"
+              style={styles.input}
+              underlineColor="transparent"
+              activeUnderlineColor="transparent"
+              right={
+                <TextInput.Icon 
+                  icon="send" 
+                  onPress={sendMessage} 
+                  disabled={loading || !query.trim()}
+                  color={theme.colors.primary}
+                />
+              }
               onSubmitEditing={sendMessage}
-              editable={!loading}
             />
-            <TouchableOpacity 
-              style={styles.sendButton} 
-              onPress={sendMessage}
-              disabled={loading}
-            >
-              <Text style={styles.sendButtonText}>Send</Text>
-            </TouchableOpacity>
-          </View>
+          </Surface>
         </KeyboardAvoidingView>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#f5f5f5',
-  },
-  contentContainer: {
-    flex: 1,
-    justifyContent: 'space-between',
-  },
-  listContent: {
-    padding: 15,
-    paddingBottom: 20,
-  },
-  messageBubble: {
-    padding: 12,
-    borderRadius: 16,
-    marginBottom: 8,
-    maxWidth: '85%',
-  },
-  userBubble: {
-    backgroundColor: '#007AFF',
-    alignSelf: 'flex-end',
-    borderBottomRightRadius: 4,
-  },
-  aiBubble: {
-    backgroundColor: '#E5E5EA',
-    alignSelf: 'flex-start',
-    borderBottomLeftRadius: 4,
-  },
-  messageText: {
-    color: '#000',
-    fontSize: 16,
-  },
-  inputContainer: {
-    flexDirection: 'row',
-    padding: 12,
-    paddingBottom: 20, // Extra padding for bottom
-    backgroundColor: '#ffffff',
-    borderTopWidth: 1,
-    borderColor: '#e0e0e0',
+    backgroundColor: '#f0f0f0',
     alignItems: 'center',
   },
-  input: {
+  innerContainer: {
     flex: 1,
-    backgroundColor: '#f0f0f0',
+    backgroundColor: '#fff',
+    maxWidth: '100%',
+  },
+  listContent: {
+    padding: 16,
+    paddingBottom: 20,
+  },
+  messageContainer: {
+    marginBottom: 12,
+    flexDirection: 'row',
+  },
+  userMessageContainer: {
+    justifyContent: 'flex-end',
+  },
+  aiMessageContainer: {
+    justifyContent: 'flex-start',
+  },
+  bubble: {
+    padding: 12,
     borderRadius: 20,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
+    maxWidth: '80%',
+    borderBottomRightRadius: 20, // adjust dynamically if needed
+  },
+  messageText: {
     fontSize: 16,
-    color: '#000',
-    marginRight: 10,
-    minHeight: 44, // Taller touch target
+    lineHeight: 24,
   },
-  sendButton: {
-    backgroundColor: '#007AFF',
-    borderRadius: 20,
-    paddingHorizontal: 20,
-    paddingVertical: 10,
-    justifyContent: 'center',
-    height: 44,
+  loadingContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 10,
+    marginLeft: 16,
   },
-  sendButtonText: {
-    color: '#fff',
-    fontWeight: '600',
+  inputContainer: {
+    padding: 8,
+    borderTopWidth: 1,
+    borderColor: '#e0e0e0',
+    backgroundColor: '#fff',
+  },
+  input: {
+    backgroundColor: '#f5f5f5',
+    borderRadius: 25,
+    borderTopLeftRadius: 25,
+    borderTopRightRadius: 25,
+    height: 56, // Standard height for Paper inputs
     fontSize: 16,
   },
 });

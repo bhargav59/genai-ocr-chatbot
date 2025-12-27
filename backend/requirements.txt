@@ -5,3 +5,4 @@ requests
 mistralai
 google-generativeai
 python-dotenv
+gunicorn
