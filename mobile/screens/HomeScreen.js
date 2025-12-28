@@ -240,14 +240,19 @@ export default function HomeScreen({ navigation }) {
         icon={isFabOpen ? 'close' : 'plus'}
         actions={[
           {
+            icon: 'qrcode',
+            label: 'Scan QR Code',
+            onPress: () => navigation.navigate('Scanner', { mode: 'qr' }),
+          },
+          {
             icon: 'file-upload',
             label: 'Import File',
             onPress: pickDocument,
           },
           {
             icon: 'camera',
-            label: 'Scan with Camera',
-            onPress: takePhoto,
+            label: 'Scan Document',
+            onPress: () => navigation.navigate('Scanner', { mode: 'doc' }),
           },
         ]}
         onStateChange={({ open }) => setIsFabOpen(open)}
