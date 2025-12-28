@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Provider as PaperProvider, MD3LightTheme as DefaultTheme } from 'react-native-paper';
@@ -17,8 +17,6 @@ const theme = {
 };
 
 export default function App() {
-  const [extractedText, setExtractedText] = useState('');
-  
   return (
     <PaperProvider theme={theme}>
       <NavigationContainer>
@@ -34,12 +32,8 @@ export default function App() {
             },
           }}
         >
-          <Stack.Screen name="Home" options={{ title: 'GenAI OCR' }}>
-            {props => <HomeScreen {...props} setExtractedText={setExtractedText} />}
-          </Stack.Screen>
-          <Stack.Screen name="Chat" options={{ title: 'Document Chat' }}>
-            {props => <ChatScreen {...props} extractedText={extractedText} />}
-          </Stack.Screen>
+          <Stack.Screen name="Home" component={HomeScreen} options={{ title: 'GenAI OCR' }} />
+          <Stack.Screen name="Chat" component={ChatScreen} options={{ title: 'Document Chat' }} />
         </Stack.Navigator>
       </NavigationContainer>
     </PaperProvider>

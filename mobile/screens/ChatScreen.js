@@ -1,19 +1,22 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { StyleSheet, View, FlatList, KeyboardAvoidingView, Platform, Dimensions } from 'react-native';
-import { TextInput, IconButton, Surface, Text, ActivityIndicator, useTheme } from 'react-native-paper';
+import { StyleSheet, View, FlatList, KeyboardAvoidingView, Platform, Dimensions, ScrollView } from 'react-native';
+import { TextInput, IconButton, Surface, Text, ActivityIndicator, useTheme, SegmentedButtons } from 'react-native-paper';
 import config from '../config';
 
-export default function ChatScreen({ route, extractedText }) {
-  const { geminiKey } = route.params;
+export default function ChatScreen({ route, navigation }) {
+  const { geminiKey, extractedText, docName } = route.params;
   const theme = useTheme();
   const [query, setQuery] = useState('');
   const [messages, setMessages] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [viewMode, setViewMode] = useState('chat'); // 'chat' or 'doc'
   const flatListRef = useRef(null);
 
   useEffect(() => {
-    // Initial greeting or summary could go here
-  }, []);
+    if (docName) {
+      navigation.setOptions({ title: docName });
+    }
+  }, [docName]);
 
   const sendMessage = async () => {
     if (!query.trim()) return;
@@ -83,47 +86,67 @@ export default function ChatScreen({ route, extractedText }) {
   return (
     <View style={styles.container}>
       <View style={[styles.innerContainer, { width: containerWidth }]}>
-        <FlatList
-          ref={flatListRef}
-          data={messages}
-          renderItem={renderItem}
-          keyExtractor={item => item.id}
-          contentContainerStyle={styles.listContent}
-          onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
-        />
         
-        {loading && (
-          <View style={styles.loadingContainer}>
-            <ActivityIndicator animating={true} color={theme.colors.primary} />
-            <Text style={{ marginLeft: 10, color: theme.colors.secondary }}>Thinking...</Text>
-          </View>
-        )}
+        <View style={styles.segmentedContainer}>
+          <SegmentedButtons
+            value={viewMode}
+            onValueChange={setViewMode}
+            buttons={[
+              { value: 'chat', label: 'Chat', icon: 'chat' },
+              { value: 'doc', label: 'Document', icon: 'file-document' },
+            ]}
+          />
+        </View>
 
-        <KeyboardAvoidingView
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
-          keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
-        >
-          <Surface style={styles.inputContainer} elevation={4}>
-            <TextInput
-              mode="flat"
-              placeholder="Ask a question..."
-              value={query}
-              onChangeText={setQuery}
-              style={styles.input}
-              underlineColor="transparent"
-              activeUnderlineColor="transparent"
-              right={
-                <TextInput.Icon 
-                  icon="send" 
-                  onPress={sendMessage} 
-                  disabled={loading || !query.trim()}
-                  color={theme.colors.primary}
-                />
-              }
-              onSubmitEditing={sendMessage}
+        {viewMode === 'doc' ? (
+          <ScrollView contentContainerStyle={styles.docContent}>
+            <Text variant="bodyMedium" selectable>{extractedText}</Text>
+          </ScrollView>
+        ) : (
+          <>
+            <FlatList
+              ref={flatListRef}
+              data={messages}
+              renderItem={renderItem}
+              keyExtractor={item => item.id}
+              contentContainerStyle={styles.listContent}
+              onContentSizeChange={() => flatListRef.current?.scrollToEnd({ animated: true })}
             />
-          </Surface>
-        </KeyboardAvoidingView>
+            
+            {loading && (
+              <View style={styles.loadingContainer}>
+                <ActivityIndicator animating={true} color={theme.colors.primary} />
+                <Text style={{ marginLeft: 10, color: theme.colors.secondary }}>Thinking...</Text>
+              </View>
+            )}
+
+            <KeyboardAvoidingView
+              behavior={Platform.OS === "ios" ? "padding" : undefined}
+              keyboardVerticalOffset={Platform.OS === "ios" ? 100 : 0}
+            >
+              <Surface style={styles.inputContainer} elevation={4}>
+                <TextInput
+                  mode="flat"
+                  placeholder="Ask a question..."
+                  value={query}
+                  onChangeText={setQuery}
+                  style={styles.input}
+                  underlineColor="transparent"
+                  activeUnderlineColor="transparent"
+                  right={
+                    <TextInput.Icon 
+                      icon="send" 
+                      onPress={sendMessage} 
+                      disabled={loading || !query.trim()}
+                      color={theme.colors.primary}
+                    />
+                  }
+                  onSubmitEditing={sendMessage}
+                />
+              </Surface>
+            </KeyboardAvoidingView>
+          </>
+        )}
       </View>
     </View>
   );
@@ -139,6 +162,13 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: '#fff',
     maxWidth: '100%',
+  },
+  segmentedContainer: {
+    padding: 10,
+    backgroundColor: '#fff',
+  },
+  docContent: {
+    padding: 20,
   },
   listContent: {
     padding: 16,
